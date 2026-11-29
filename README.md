@@ -53,12 +53,13 @@ components/
   watchlist.tsx     mục video: nhóm, nhúng YouTube, thêm-xoá-kéo thả (PIN)
   video-card.tsx    thumbnail YouTube đổi thành iframe khi bấm
   desk-art.tsx      hình bàn làm việc pixel (SVG, tham số theo năm)
-  dream.tsx         trang My Damn Dream: thẻ sản phẩm kiểu sàn TMĐT + dialog chi tiết
+  dream.tsx         trang My Damn Dream: thẻ sản phẩm (Notion) + dialog chi tiết + thêm/xoá bằng PIN
   stuff.tsx         trang Stuff I Make: sản phẩm + nút tải 3 nền tảng
 lib/i18n.ts         TOÀN BỘ nội dung VI/EN (sửa nội dung ở đây)
 lib/pin.ts          kiểm tra mã PIN (hash salted SHA-256 + fallback FNV-1a)
 lib/watchlist.ts    kiểu dữ liệu + localStorage danh sách video
 lib/resources.ts    kiểu dữ liệu + localStorage danh sách tài nguyên
+lib/dream.ts        kiểu dữ liệu + localStorage danh sách món muốn mua
 public/gifs/        9 file GIF do scripts/make_gifs.py sinh ra
 public/fonts/       woff2 tự host theo subset latin/latin-ext/vietnamese
 public/assets/      ảnh thật: avatar + ảnh trao giải (web 1100px, large 2000px)
@@ -73,7 +74,7 @@ scripts/
 |---|---|
 | `/` | Trang chủ: hero, giới thiệu, kỹ năng, dự án, nghiên cứu, hành trình, liên hệ |
 | `/productivity` | Tech dùng hằng ngày, setup 2022→2026, đồ nghề agentic (skill/MCP/repo/dataset), video nhúng xem tại chỗ + kênh YouTube — giao diện kiểu Notion (nền trắng, viền 1px, bo góc) |
-| `/my-damn-dream` | My Damn Dream: danh sách món muốn mua, xếp như trang thương mại điện tử, có nút Link mua hàng |
+| `/my-damn-dream` | My Damn Dream: danh sách món muốn mua (Notion style), có nút Link mua hàng và nút thêm/xoá bằng PIN |
 | `/stuff-i-make` | Phần mềm tự làm, nút tải Windows/macOS/Linux, danh sách đang làm |
 
 Menu header có 6 mục: 4 anchor của trang chủ (Giới thiệu, Dự án, Nghiên cứu, Liên hệ)
@@ -137,9 +138,14 @@ mọi thay đổi cục bộ (kể cả nhóm tự tạo và các lần kéo-th�
 
 ### Trang “My Damn Dream”
 
-Danh sách những món thật sự muốn mua, trình bày như một trang thương mại điện tử: ảnh sản phẩm,
-nhãn loại, giá đỏ, ghi chú phí ship, nút **“Link mua hàng”** mở thẳng trang bán, và nút
-**“Xem chi tiết”** mở hộp thoại có gallery nhiều ảnh + cấu hình + lý do + lưu ý.
+Danh sách những món thật sự muốn mua, **dùng chung giao diện Notion với `/productivity`**
+(nền trắng, viền 1px, bo góc, chữ Inter): ảnh sản phẩm, nhãn loại, giá, ghi chú phí ship, nút
+**“Link mua hàng”** mở thẳng trang bán và nút **“Xem chi tiết”** mở hộp thoại có gallery nhiều
+ảnh + cấu hình + lý do + lưu ý.
+
+**“+ Thêm món”** (hỏi PIN) → nhập tên, giá, loại, link mua, link ảnh và mô tả ngắn. **“×”**
+trên thẻ để ẩn món (cũng hỏi PIN). Món tự thêm lưu ở `hh-dream-v1` trong localStorage; muốn
+cố định thì chép sang `dream.items` trong `lib/i18n.ts`.
 
 Nội dung nằm ở `dream.items` trong `lib/i18n.ts`. Mỗi món cần: `name`, `sub`, `brand`, `shop`,
 `price`, `priceNote`, `tag` (khớp `dream.filters`), `tagLabel`, `badge`, `images[]`,
