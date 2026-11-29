@@ -11,6 +11,7 @@ const NAV = [
   { id: "research", anchor: true },
   { id: "productivity", href: "/productivity" },
   { id: "stuff", href: "/stuff-i-make" },
+  { id: "dream", href: "/my-damn-dream" },
   { id: "contact", anchor: true },
 ] as const;
 

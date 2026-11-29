@@ -10,7 +10,7 @@ Website portfolio cá nhân phong cách **pixel art lai Google web**: nền tr�
 
 ![Giao diện trang chủ](docs/preview-hero.png)
 
-_Xem thêm: [nghiên cứu khoa học](docs/preview-research.png) · [My Productivity](docs/preview-productivity.jpg) · [Stuff I Make](docs/preview-stuff.png) · [đồ nghề agentic](docs/preview-resources.jpg) · [video nhúng](docs/preview-videos.jpg) · [thêm/xoá bằng PIN](docs/preview-watchlist.png) · [card làm game](docs/preview-gamedev.png) · [toàn bộ trang chủ](docs/preview-full.png)._
+_Xem thêm: [nghiên cứu khoa học](docs/preview-research.png) · [My Productivity](docs/preview-productivity.jpg) · [Stuff I Make](docs/preview-stuff.png) · [trang My Damn Dream](docs/preview-dream.jpg) · [đồ nghề agentic](docs/preview-resources.jpg) · [video nhúng](docs/preview-videos.jpg) · [thêm/xoá bằng PIN](docs/preview-watchlist.png) · [card làm game](docs/preview-gamedev.png) · [toàn bộ trang chủ](docs/preview-full.png)._
 
 ## Chạy dự án
 
@@ -53,6 +53,7 @@ components/
   watchlist.tsx     mục video: nhóm, nhúng YouTube, thêm-xoá-kéo thả (PIN)
   video-card.tsx    thumbnail YouTube đổi thành iframe khi bấm
   desk-art.tsx      hình bàn làm việc pixel (SVG, tham số theo năm)
+  dream.tsx         trang My Damn Dream: thẻ sản phẩm kiểu sàn TMĐT + dialog chi tiết
   stuff.tsx         trang Stuff I Make: sản phẩm + nút tải 3 nền tảng
 lib/i18n.ts         TOÀN BỘ nội dung VI/EN (sửa nội dung ở đây)
 lib/pin.ts          kiểm tra mã PIN (hash salted SHA-256 + fallback FNV-1a)
@@ -72,6 +73,7 @@ scripts/
 |---|---|
 | `/` | Trang chủ: hero, giới thiệu, kỹ năng, dự án, nghiên cứu, hành trình, liên hệ |
 | `/productivity` | Tech dùng hằng ngày, setup 2022→2026, đồ nghề agentic (skill/MCP/repo/dataset), video nhúng xem tại chỗ + kênh YouTube — giao diện kiểu Notion (nền trắng, viền 1px, bo góc) |
+| `/my-damn-dream` | My Damn Dream: danh sách món muốn mua, xếp như trang thương mại điện tử, có nút Link mua hàng |
 | `/stuff-i-make` | Phần mềm tự làm, nút tải Windows/macOS/Linux, danh sách đang làm |
 
 Menu header có 6 mục: 4 anchor của trang chủ (Giới thiệu, Dự án, Nghiên cứu, Liên hệ)
@@ -133,6 +135,23 @@ hiện trên máy đó. Muốn cố định, mở hộp thoại thêm video → 
 `productivity.videos.groups` trong `lib/i18n.ts`. Nút **“Khôi phục danh sách gốc”** xoá
 mọi thay đổi cục bộ (kể cả nhóm tự tạo và các lần kéo-thả).
 
+### Trang “My Damn Dream”
+
+Danh sách những món thật sự muốn mua, trình bày như một trang thương mại điện tử: ảnh sản phẩm,
+nhãn loại, giá đỏ, ghi chú phí ship, nút **“Link mua hàng”** mở thẳng trang bán, và nút
+**“Xem chi tiết”** mở hộp thoại có gallery nhiều ảnh + cấu hình + lý do + lưu ý.
+
+Nội dung nằm ở `dream.items` trong `lib/i18n.ts`. Mỗi món cần: `name`, `sub`, `brand`, `shop`,
+`price`, `priceNote`, `tag` (khớp `dream.filters`), `tagLabel`, `badge`, `images[]`,
+`specs[]`, `why`, `note`, `link`. Ảnh để trong `public/assets/` rồi trỏ `src: "/assets/…"`.
+
+Sản phẩm đầu tiên — **ThinkPad X210Ai** — lấy dữ liệu thật từ
+[tpart.net](https://www.tpart.net/product/new-batch-x210ai-completed-laptop-barebones-build-pre-order/):
+giá $1,699–$1,999, thời gian xử lý đơn 6–9 tháng, barebone chưa có RAM/SSD/pin/sạc. Hai ảnh
+`public/assets/x210ai-1.jpg` và `x210ai-2.jpg` do bạn gửi, đã nén về 1600px.
+
+Nếu danh sách chỉ có một món thì thẻ tự chuyển sang dạng **featured** (ảnh bên trái, thông tin
+bên phải) cho khỏi trống; từ hai món trở lên sẽ về lưới 3 cột.
 ### Mục “Agentic · programming use”
 
 Danh sách đồ nghề agentic: **Skill / MCP / Repo / Dataset / Khác**, có bộ lọc theo loại và

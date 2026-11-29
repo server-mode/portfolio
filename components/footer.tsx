@@ -7,6 +7,7 @@ const HOME_SECTIONS = ["about", "skills", "projects", "research", "journey", "co
 const PAGES = [
   { id: "productivity", href: "/productivity" },
   { id: "stuff", href: "/stuff-i-make" },
+  { id: "dream", href: "/my-damn-dream" },
 ] as const;
 
 export default function Footer() {
