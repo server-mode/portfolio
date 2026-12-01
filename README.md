@@ -143,9 +143,17 @@ Danh sách những món thật sự muốn mua, **dùng chung giao diện Notion
 **“Link mua hàng”** mở thẳng trang bán và nút **“Xem chi tiết”** mở hộp thoại có gallery nhiều
 ảnh + cấu hình + lý do + lưu ý.
 
-**“+ Thêm món”** (hỏi PIN) → nhập tên, giá, loại, link mua, link ảnh và mô tả ngắn. **“×”**
-trên thẻ để ẩn món (cũng hỏi PIN). Món tự thêm lưu ở `hh-dream-v1` trong localStorage; muốn
-cố định thì chép sang `dream.items` trong `lib/i18n.ts`.
+**“+ Thêm món”** (hỏi PIN) → nhập tên, giá, loại, link mua, ảnh và mô tả ngắn. Ảnh có hai cách:
+**tải file lên** (nén ngay trong trình duyệt về tối đa 1200px / JPEG ~0.82 rồi lưu thành data
+URL) hoặc dán link ảnh.
+
+**Sửa món**: bút chì ở góc thẻ (hoặc nút “Sửa món” trong hộp thoại chi tiết) → PIN → form mở
+sẵn dữ liệu cũ. Sửa được cả món gốc trong `dream.items` — thay đổi ghi vào `store.edits[id]`
+nên không phá dữ liệu gốc. **“×”** trên thẻ để ẩn món (cũng hỏi PIN).
+
+Mọi thay đổi lưu ở `hh-dream-v1` (localStorage). Vì ảnh nằm trong localStorage nên mỗi ảnh
+chỉ ~150–300KB sau khi nén; nếu thêm quá nhiều món có ảnh, trình duyệt có thể báo đầy bộ nhớ
+(form sẽ hiện lỗi thay vì lặng lẽ mất dữ liệu). Muốn cố định thì chép sang `dream.items`.
 
 Nội dung nằm ở `dream.items` trong `lib/i18n.ts`. Mỗi món cần: `name`, `sub`, `brand`, `shop`,
 `price`, `priceNote`, `tag` (khớp `dream.filters`), `tagLabel`, `badge`, `images[]`,

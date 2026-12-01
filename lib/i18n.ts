@@ -1162,6 +1162,16 @@ const vi = {
     remove: "Xoá món",
     removeHint: "Món sẽ bị ẩn khỏi danh sách này.",
     localNote: "Món tự thêm lưu trong trình duyệt này. Muốn cố định cho mọi người thì thêm vào dream.items trong lib/i18n.ts.",
+    edit: "Sửa món",
+    editTitle: "Sửa món",
+    save: "Lưu thay đổi",
+    upload: "Tải ảnh lên",
+    uploading: "Đang nén ảnh…",
+    uploadHint: "Ảnh được nén về tối đa 1200px trước khi lưu.",
+    removeImage: "Bỏ ảnh",
+    imageOr: "hoặc dán link ảnh ở dưới",
+    imageTooLarge: "Ảnh quá lớn, chọn ảnh khác nhé.",
+    saveFailed: "Không lưu được — bộ nhớ trình duyệt đã đầy. Xoá bớt món cũ rồi thử lại.",
     items: [
       {
         id: "x210ai",
@@ -2364,6 +2374,16 @@ const en: Copy = {
     remove: "Remove item",
     removeHint: "The item will be hidden from this list.",
     localNote: "Items you add live in this browser. To make them permanent, add them to dream.items in lib/i18n.ts.",
+    edit: "Edit item",
+    editTitle: "Edit item",
+    save: "Save changes",
+    upload: "Upload photo",
+    uploading: "Compressing…",
+    uploadHint: "Photos are downscaled to 1200px before saving.",
+    removeImage: "Remove photo",
+    imageOr: "or paste an image link below",
+    imageTooLarge: "That photo is too large — try another one.",
+    saveFailed: "Could not save — browser storage is full. Remove an item and try again.",
     items: [
       {
         id: "x210ai",

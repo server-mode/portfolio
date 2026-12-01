@@ -3302,10 +3302,32 @@ ol {
   color: var(--n-text);
 }
 
+.wdialog[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+}
+
+.wdialog form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.wdialog__head {
+  flex: none;
+}
+
 .wdialog__body {
   display: grid;
   gap: 12px;
   padding: 16px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.wdialog__foot {
+  flex: none;
 }
 
 .wdialog__target {
@@ -4491,6 +4513,120 @@ ol {
   outline-offset: 1px;
 }
 
+.pcard__edit {
+  position: absolute;
+  top: 8px;
+  right: 40px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(15, 15, 15, 0.55);
+  color: #fff;
+  opacity: 0.8;
+  transition: background 0.12s ease, opacity 0.12s ease;
+}
+
+.pcard__edit:hover,
+.pcard__edit:focus-visible {
+  background: var(--n-text);
+  opacity: 1;
+}
+
+.field__label {
+  font-size: 0.76rem;
+  color: var(--n-muted);
+}
+
+.upload__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.upload__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--n-border-strong);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--n-text);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.upload__btn:hover {
+  background: var(--n-surface);
+}
+
+.upload__hint {
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: var(--n-muted);
+}
+
+.upload__preview {
+  position: relative;
+  width: 100%;
+  max-width: 220px;
+  overflow: hidden;
+  border: 1px solid var(--n-border);
+  border-radius: 8px;
+  background: var(--n-surface);
+}
+
+.upload__preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.upload__remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(15, 15, 15, 0.72);
+  color: #fff;
+  font-size: 0.66rem;
+}
+
+.upload__remove:hover {
+  background: #d44c47;
+}
+
+.pdialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.pdialog__actions .pdialog__buy {
+  margin-top: 0;
+}
+
+.pdialog__edit {
+  padding: 9px 14px;
+  border: 1px solid var(--n-border-strong);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--n-text);
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.pdialog__edit:hover {
+  background: var(--n-surface);
+}
 @media (max-width: 860px) {
   .pgrid {
     grid-template-columns: minmax(0, 1fr);

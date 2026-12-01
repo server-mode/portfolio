@@ -1,15 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import Reveal from "./reveal";
 import { useLang } from "./lang-context";
 import { LOCK_MS, MAX_ATTEMPTS, verifyPin } from "@/lib/pin";
 import {
   EMPTY_DREAM_STORE,
+  compressImage,
   linkHost,
   loadDreamStore,
   normalizeLink,
   saveDreamStore,
+  type DreamPatch,
   type DreamStore,
   type DreamStoreItem,
 } from "@/lib/dream";
@@ -36,7 +46,11 @@ type DreamItem = {
 
 const TAG_ORDER = ["all", "laptop", "gear", "fun"];
 
-type Pending = { type: "add" } | { type: "remove"; item: DreamItem } | null;
+type Pending =
+  | { type: "add" }
+  | { type: "edit"; item: DreamItem }
+  | { type: "remove"; item: DreamItem }
+  | null;
 
 export default function Dream() {
   const { t } = useLang();
@@ -48,6 +62,7 @@ export default function Dream() {
   const [active, setActive] = useState<DreamItem | null>(null);
   const [imageIndex, setImageIndex] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const adminRef = useRef<HTMLDialogElement>(null);
 
   const [pending, setPending] = useState<Pending>(null);
   const [step, setStep] = useState<"pin" | "form">("pin");
@@ -61,13 +76,14 @@ export default function Dream() {
   const [price, setPrice] = useState("");
   const [tag, setTag] = useState("laptop");
   const [link, setLink] = useState("");
-  const [image, setImage] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [imageData, setImageData] = useState("");
   const [note, setNote] = useState("");
   const [formError, setFormError] = useState("");
+  const [uploading, setUploading] = useState(false);
 
   const pinRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  const adminRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     setStore(loadDreamStore());
@@ -81,6 +97,11 @@ export default function Dream() {
 
   const lockedFor = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
   const locked = lockedFor > 0;
+
+  const tagLabel = useCallback(
+    (id: string) => copy.filters.find((f) => f.id === id)?.label ?? id,
+    [copy.filters],
+  );
 
   const items = useMemo<DreamItem[]>(() => {
     const removed = new Set(store.removed);
@@ -112,7 +133,7 @@ export default function Dream() {
       price: item.price,
       priceNote: "",
       tag: item.tag,
-      tagLabel: copy.filters.find((f) => f.id === item.tag)?.label ?? item.tag,
+      tagLabel: tagLabel(item.tag),
       badge: "",
       images: item.image ? [{ src: item.image, alt: item.name }] : [],
       specs: [],
@@ -121,15 +142,22 @@ export default function Dream() {
       link: item.link,
     }));
 
-    return [...base, ...added].filter((item) => !removed.has(item.id));
-  }, [copy.items, copy.filters, store]);
+    return [...base, ...added]
+      .filter((item) => !removed.has(item.id))
+      .map((item) => applyEdit(item, store.edits[item.id], tagLabel));
+  }, [copy.items, store, tagLabel]);
 
   const visible = filter === "all" ? items : items.filter((item) => item.tag === filter);
 
-  const update = useCallback((next: DreamStore) => {
-    setStore(next);
-    saveDreamStore(next);
-  }, []);
+  const update = useCallback(
+    (next: DreamStore): boolean => {
+      const saved = saveDreamStore(next);
+      setStore(next);
+      if (!saved) setFormError(copy.saveFailed);
+      return saved;
+    },
+    [copy.saveFailed],
+  );
 
   const closeAdmin = useCallback(() => {
     setPending(null);
@@ -146,6 +174,41 @@ export default function Dream() {
     setStep("pin");
     setPending(action);
   }, []);
+
+  function resetForm() {
+    setName("");
+    setPrice("");
+    setTag("laptop");
+    setLink("");
+    setImageUrl("");
+    setImageData("");
+    setNote("");
+    setFormError("");
+  }
+
+  function startAdd() {
+    resetForm();
+    openAdmin({ type: "add" });
+  }
+
+  function startEdit(item: DreamItem) {
+    const first = item.images[0]?.src ?? "";
+    setName(item.name);
+    setPrice(item.price);
+    setTag(item.tag);
+    setLink(item.link);
+    setNote(item.why);
+    if (first.startsWith("data:")) {
+      setImageData(first);
+      setImageUrl("");
+    } else {
+      setImageData("");
+      setImageUrl(first);
+    }
+    setFormError("");
+    setActive(null);
+    openAdmin({ type: "edit", item });
+  }
 
   useEffect(() => {
     const element = adminRef.current;
@@ -204,16 +267,37 @@ export default function Dream() {
     setPinError("");
     setAttempts(0);
 
-    if (pending.type === "add") {
+    if (pending.type === "add" || pending.type === "edit") {
       setStep("form");
       return;
     }
-    update({ ...store, removed: Array.from(new Set([...store.removed, pending.item.id])) });
-    closeAdmin();
+    if (update({ ...store, removed: Array.from(new Set([...store.removed, pending.item.id])) })) {
+      closeAdmin();
+    }
   }
 
-  function submitAdd(event: FormEvent<HTMLFormElement>) {
+  async function onFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setUploading(true);
+    setFormError("");
+    try {
+      const dataUrl = await compressImage(file);
+      setImageData(dataUrl);
+      setImageUrl("");
+    } catch {
+      setFormError(copy.imageTooLarge);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!pending) return;
+
     const trimmedName = name.trim();
     if (!trimmedName) {
       setFormError(copy.nameRequired);
@@ -225,30 +309,45 @@ export default function Dream() {
       return;
     }
 
-    const item: DreamStoreItem = {
-      id: `d${Date.now().toString(36)}`,
-      name: trimmedName,
-      price: price.trim(),
-      tag,
-      link: normalized,
-      image: image.trim(),
-      note: note.trim(),
-      addedAt: Date.now(),
-    };
+    const source = imageData || imageUrl.trim();
 
-    update({ ...store, added: [...store.added, item] });
-    setName("");
-    setPrice("");
-    setLink("");
-    setImage("");
-    setNote("");
-    closeAdmin();
+    if (pending.type === "add") {
+      const item: DreamStoreItem = {
+        id: `d${Date.now().toString(36)}`,
+        name: trimmedName,
+        price: price.trim(),
+        tag,
+        link: normalized,
+        image: source,
+        note: note.trim(),
+        addedAt: Date.now(),
+      };
+      if (update({ ...store, added: [...store.added, item] })) closeAdmin();
+      return;
+    }
+
+    if (pending.type === "edit") {
+      const current = pending.item.images[0]?.src ?? "";
+      const patch: DreamPatch = {
+        name: trimmedName,
+        price: price.trim(),
+        tag,
+        link: normalized,
+        // Avoid storing the same photo twice (added item + edit patch).
+        image: source === current ? undefined : source,
+        text: note.trim(),
+      };
+      if (update({ ...store, edits: { ...store.edits, [pending.item.id]: patch } })) closeAdmin();
+    }
   }
 
   function open(item: DreamItem) {
     setImageIndex(0);
     setActive(item);
   }
+
+  const editing = pending?.type === "edit";
+  const previewSrc = imageData || imageUrl.trim();
 
   return (
     <div className="page-workspace page-dream">
@@ -292,25 +391,25 @@ export default function Dream() {
 
           <div className="dream-bar">
             <div className="filters" role="group" aria-label={copy.label}>
-              {TAG_ORDER.filter(
-                (id) => id === "all" || copy.filters.some((f) => f.id === id),
-              ).map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  className="filter"
-                  aria-pressed={filter === id}
-                  onClick={() => setFilter(id)}
-                >
-                  {copy.filters.find((f) => f.id === id)?.label ?? id}
-                </button>
-              ))}
+              {TAG_ORDER.filter((id) => id === "all" || copy.filters.some((f) => f.id === id)).map(
+                (id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className="filter"
+                    aria-pressed={filter === id}
+                    onClick={() => setFilter(id)}
+                  >
+                    {copy.filters.find((f) => f.id === id)?.label ?? id}
+                  </button>
+                ),
+              )}
               <span className="filters__count" aria-live="polite">
                 {visible.length}
               </span>
             </div>
 
-            <button type="button" className="wadd wadd--primary" onClick={() => openAdmin({ type: "add" })}>
+            <button type="button" className="wadd wadd--primary" onClick={startAdd}>
               <span aria-hidden="true">+</span>
               {copy.add}
             </button>
@@ -367,6 +466,21 @@ export default function Dream() {
                         </a>
                       </div>
                     </div>
+
+                    <button
+                      type="button"
+                      className="pcard__edit"
+                      onClick={() => startEdit(item)}
+                      aria-label={`${copy.edit}: ${item.name}`}
+                      title={copy.edit}
+                    >
+                      <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+                        <path
+                          d="M4 20h4l10-10-4-4L4 16v4Zm12.7-12.7 1.6-1.6a1 1 0 0 0 0-1.4l-1.6-1.6a1 1 0 0 0-1.4 0l-1.6 1.6 3 3Z"
+                          fill="currentColor"
+                        />
+                      </svg>
+                    </button>
 
                     <button
                       type="button"
@@ -485,15 +599,20 @@ export default function Dream() {
                 </>
               ) : null}
 
-              <a
-                className="pdialog__buy"
-                href={active.link}
-                target="_blank"
-                rel="noreferrer noopener"
-              >
-                {copy.open}
-                <span aria-hidden="true">↗</span>
-              </a>
+              <div className="pdialog__actions">
+                <a
+                  className="pdialog__buy"
+                  href={active.link}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                >
+                  {copy.open}
+                  <span aria-hidden="true">↗</span>
+                </a>
+                <button type="button" className="pdialog__edit" onClick={() => startEdit(active)}>
+                  {copy.edit}
+                </button>
+              </div>
             </div>
           </div>
         ) : null}
@@ -502,7 +621,7 @@ export default function Dream() {
       <dialog
         ref={adminRef}
         className="wdialog"
-        aria-label={step === "pin" ? pins.pinTitle : copy.addTitle}
+        aria-label={step === "pin" ? pins.pinTitle : editing ? copy.editTitle : copy.addTitle}
         onClose={closeAdmin}
         onClick={(event) => {
           if (event.target === adminRef.current) closeAdmin();
@@ -512,7 +631,7 @@ export default function Dream() {
           <>
             <div className="wdialog__head">
               <h3 className="wdialog__title">
-                {step === "pin" ? pins.pinTitle : copy.addTitle}
+                {step === "pin" ? pins.pinTitle : editing ? copy.editTitle : copy.addTitle}
               </h3>
               <button
                 type="button"
@@ -532,6 +651,11 @@ export default function Dream() {
                     <p className="wdialog__target">
                       <strong>{pending.item.name}</strong>
                       <span>{copy.removeHint}</span>
+                    </p>
+                  ) : null}
+                  {pending.type === "edit" ? (
+                    <p className="wdialog__target">
+                      <strong>{pending.item.name}</strong>
                     </p>
                   ) : null}
 
@@ -576,7 +700,7 @@ export default function Dream() {
                 </div>
               </form>
             ) : (
-              <form onSubmit={submitAdd}>
+              <form onSubmit={submitForm}>
                 <div className="wdialog__body">
                   <div className="field">
                     <label htmlFor="dream-name">{copy.nameLabel}</label>
@@ -629,15 +753,52 @@ export default function Dream() {
                   </div>
 
                   <div className="field">
+                    <span className="field__label">{copy.upload}</span>
+                    {previewSrc ? (
+                      <div className="upload__preview">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={previewSrc} alt="" />
+                        <button
+                          type="button"
+                          className="upload__remove"
+                          onClick={() => {
+                            setImageData("");
+                            setImageUrl("");
+                          }}
+                        >
+                          {copy.removeImage}
+                        </button>
+                      </div>
+                    ) : null}
+                    <div className="upload__row">
+                      <label className="upload__btn">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="sr-only"
+                          onChange={onFile}
+                        />
+                        <span aria-hidden="true">↑</span>
+                        {uploading ? copy.uploading : copy.upload}
+                      </label>
+                      <span className="upload__hint">{copy.uploadHint}</span>
+                    </div>
+                  </div>
+
+                  <div className="field">
                     <label htmlFor="dream-image">{copy.imageLabel}</label>
                     <input
                       id="dream-image"
-                      value={image}
-                      onChange={(event) => setImage(event.target.value)}
+                      value={imageUrl}
+                      onChange={(event) => {
+                        setImageUrl(event.target.value);
+                        if (event.target.value) setImageData("");
+                      }}
                       placeholder={copy.imagePlaceholder}
                       spellCheck={false}
                       autoComplete="off"
                     />
+                    <span className="upload__hint">{copy.imageOr}</span>
                   </div>
 
                   <div className="field">
@@ -658,7 +819,7 @@ export default function Dream() {
                     </p>
                   ) : null}
 
-                  <p className="hint">{copy.localNote}</p>
+                  {editing ? null : <p className="hint">{copy.localNote}</p>}
                 </div>
 
                 <div className="wdialog__foot">
@@ -666,8 +827,8 @@ export default function Dream() {
                     <button type="button" className="btn-n" onClick={closeAdmin}>
                       {pins.cancel}
                     </button>
-                    <button type="submit" className="btn-n btn-n--primary">
-                      {copy.submit}
+                    <button type="submit" className="btn-n btn-n--primary" disabled={uploading}>
+                      {editing ? copy.save : copy.submit}
                     </button>
                   </div>
                 </div>
@@ -678,4 +839,23 @@ export default function Dream() {
       </dialog>
     </div>
   );
+}
+
+function applyEdit(item: DreamItem, patch: DreamPatch | undefined, tagLabel: (id: string) => string): DreamItem {
+  if (!patch) return item;
+  const next: DreamItem = { ...item };
+
+  if (patch.name) next.name = patch.name;
+  if (patch.price !== undefined) next.price = patch.price;
+  if (patch.link) next.link = patch.link;
+  if (patch.tag) {
+    next.tag = patch.tag;
+    next.tagLabel = tagLabel(patch.tag);
+  }
+  if (patch.text !== undefined) next.why = patch.text;
+  if (patch.image !== undefined) {
+    next.images = patch.image ? [{ src: patch.image, alt: next.name }] : [];
+  }
+
+  return next;
 }
