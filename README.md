@@ -131,8 +131,9 @@ chuột/máy tính; trên điện thoại thì vẫn thêm/xoá được nhưng 
   ```
   rồi thay `PIN_SHA256` (và `PIN_FNV` nếu cần bản dự phòng).
 
-Danh sách thêm/xoá lưu trong **localStorage** của trình duyệt (`hh-watchlist-v1`) nên chỉ
-hiện trên máy đó. Muốn cố định, mở hộp thoại thêm video → **“Sao chép JSON”** rồi dán vào
+Danh sách thêm/xoá lưu trong **localStorage** của trình duyệt (`hh-watchlist-v1`) **và tự
+đẩy lên database trên máy chủ** sau khi bạn nhập PIN một lần (xem mục “Database & đồng bộ”).
+Muốn cố định vào mã nguồn, mở hộp thoại thêm video → **“Sao chép JSON”** rồi dán vào
 `productivity.videos.groups` trong `lib/i18n.ts`. Nút **“Khôi phục danh sách gốc”** xoá
 mọi thay đổi cục bộ (kể cả nhóm tự tạo và các lần kéo-thả).
 
@@ -151,9 +152,9 @@ URL) hoặc dán link ảnh.
 sẵn dữ liệu cũ. Sửa được cả món gốc trong `dream.items` — thay đổi ghi vào `store.edits[id]`
 nên không phá dữ liệu gốc. **“×”** trên thẻ để ẩn món (cũng hỏi PIN).
 
-Mọi thay đổi lưu ở `hh-dream-v1` (localStorage). Vì ảnh nằm trong localStorage nên mỗi ảnh
-chỉ ~150–300KB sau khi nén; nếu thêm quá nhiều món có ảnh, trình duyệt có thể báo đầy bộ nhớ
-(form sẽ hiện lỗi thay vì lặng lẽ mất dữ liệu). Muốn cố định thì chép sang `dream.items`.
+Mọi thay đổi lưu ở `hh-dream-v1` (localStorage) và tự đẩy lên database sau khi nhập PIN. Ảnh
+được nén còn ~150–300KB nên vẫn nằm vừa bộ nhớ trình duyệt; nếu đầy, form báo lỗi thay vì
+lặng lẽ mất dữ liệu. Muốn cố định thì chép sang `dream.items`.
 
 Nội dung nằm ở `dream.items` trong `lib/i18n.ts`. Mỗi món cần: `name`, `sub`, `brand`, `shop`,
 `price`, `priceNote`, `tag` (khớp `dream.filters`), `tagLabel`, `badge`, `images[]`,
@@ -180,9 +181,9 @@ mỗi mục là một thẻ kèm ảnh preview:
 repo GitHub gọi `api.github.com/repos/{owner}/{repo}` để lấy tên, mô tả, star, ngôn ngữ;
 link khác lấy đoạn cuối của URL làm tiêu đề. **“×”** trên thẻ để xoá (hỏi PIN).
 
-Dữ liệu lưu ở `hh-resources-v1` trong localStorage; danh sách gốc nằm ở
-`productivity.resources.items` trong `lib/i18n.ts`. Muốn cố định mục tự thêm thì chép object
-từ localStorage vào mảng đó — nhớ đặt `id` bằng đúng `url`.
+Dữ liệu lưu ở `hh-resources-v1` trong localStorage và tự đẩy lên database sau khi nhập PIN;
+danh sách gốc nằm ở `productivity.resources.items` trong `lib/i18n.ts`. Muốn cố định mục tự
+thêm thì chép object từ localStorage vào mảng đó — nhớ đặt `id` bằng đúng `url`.
 
 Độ thành thạo làm game (Godot, Unreal, Blender, Unity) nằm ở `skills.game` và hiện thành
 một card rộng cuối mục Kỹ năng ở trang chủ.
@@ -197,6 +198,26 @@ vẫn là nội dung mẫu — nhớ thay bằng dữ liệu thật trong `lib/i
 Link "Mua/Tải về" của kệ tech trỏ tới trang chủ thật của từng hãng; nút tải của Pixelpipe
 đang trỏ tới `github.com/server-mode/pixelpipe/releases/latest` (chưa tồn tại).
 
+## Database & đồng bộ
+
+Dữ liệu bạn thêm (video, tài nguyên, món muốn mua) **không chỉ nằm trong trình duyệt nữa**:
+server giữ một database **SQLite thật** ở `data/portfolio.db` (thư mục này bị gitignore).
+
+- **Bảng**: `state(collection TEXT PRIMARY KEY, data TEXT, updated_at INTEGER)` — mỗi nhóm
+  (`videos`, `resources`, `dream`) là một JSON chứa `added`, `removed`, `edits`… tức **chỉ
+  phần bạn thêm/sửa**; nội dung gốc vẫn nằm trong `lib/i18n.ts`.
+- **API**: `GET /api/state` trả cả 3 nhóm; `POST /api/state` ghi dữ liệu và **kiểm tra mã PIN
+  ở phía server** (sai 8 lần khoá 10 phút theo IP). Code ở `app/api/state/route.ts`,
+  `lib/server/db.ts` dùng `node:sqlite` có sẵn trong Node 22+ nên không cần cài thêm gì.
+- **Trang `/sync`**: so sánh số mục “máy này” với “máy chủ”, có **Đẩy lên máy chủ** và
+  **Kéo về máy này** (kéo về hỏi lại vì sẽ ghi đè bản trên máy).
+- **Tự đồng bộ**: sau khi nhập PIN một lần trong tab, mọi thao tác thêm/xoá/sửa **tự đẩy** lên
+  database (`autoPush` trong `lib/sync-client.ts`). PIN lưu trong `sessionStorage`, đóng tab là mất.
+- **Máy khác**: mở trang, nếu localStorage trống thì tự kéo bản trên server về và cache lại.
+
+Chạy local: `npm run build && npm run start -- --port 3106` → DB tự tạo ở `data/portfolio.db`.
+Sao lưu = copy file đó. Lưu ý: nếu deploy lên host **serverless** (Vercel, Netlify…) thì ổ đĩa
+không bền — khi đó chỉ cần đổi `lib/server/db.ts` sang Postgres/Supabase, phần còn lại giữ nguyên.
 ## Tạo lại ảnh GIF / font
 
 ```bash

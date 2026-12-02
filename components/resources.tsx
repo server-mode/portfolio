@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import Reveal from "./reveal";
 import { useLang } from "./lang-context";
 import { LOCK_MS, MAX_ATTEMPTS, verifyPin } from "@/lib/pin";
+import { autoPush, hydrateFromServer, rememberPin } from "@/lib/sync-client";
 import {
   EMPTY_RESOURCE_STORE,
   avatarFor,
@@ -54,7 +55,14 @@ export default function Resources() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setStore(loadResourceStore());
+    const local = loadResourceStore();
+    setStore(local);
+    if (local.added.length > 0 || local.removed.length > 0) return;
+    hydrateFromServer<ResourceStore>("resources").then((remote) => {
+      if (!remote) return;
+      setStore(remote);
+      saveResourceStore(remote);
+    });
   }, []);
 
   useEffect(() => {
@@ -70,6 +78,7 @@ export default function Resources() {
   const update = useCallback((next: ResourceStore) => {
     setStore(next);
     saveResourceStore(next);
+    void autoPush("resources", next);
   }, []);
 
   const closeDialog = useCallback(() => {
@@ -153,6 +162,7 @@ export default function Resources() {
     setPin("");
     setPinError("");
     setAttempts(0);
+    rememberPin(pin);
 
     if (pending.type === "add") {
       setStep("form");

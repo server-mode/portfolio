@@ -12,6 +12,7 @@ import {
 import Reveal from "./reveal";
 import { useLang } from "./lang-context";
 import { LOCK_MS, MAX_ATTEMPTS, verifyPin } from "@/lib/pin";
+import { autoPush, hydrateFromServer, rememberPin } from "@/lib/sync-client";
 import {
   EMPTY_DREAM_STORE,
   compressImage,
@@ -86,7 +87,18 @@ export default function Dream() {
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setStore(loadDreamStore());
+    const local = loadDreamStore();
+    setStore(local);
+    const empty =
+      local.added.length === 0 &&
+      local.removed.length === 0 &&
+      Object.keys(local.edits).length === 0;
+    if (!empty) return;
+    hydrateFromServer<DreamStore>("dream").then((remote) => {
+      if (!remote) return;
+      setStore(remote);
+      saveDreamStore(remote);
+    });
   }, []);
 
   useEffect(() => {
@@ -154,6 +166,7 @@ export default function Dream() {
       const saved = saveDreamStore(next);
       setStore(next);
       if (!saved) setFormError(copy.saveFailed);
+      else void autoPush("dream", next);
       return saved;
     },
     [copy.saveFailed],
@@ -266,6 +279,7 @@ export default function Dream() {
     setPin("");
     setPinError("");
     setAttempts(0);
+    rememberPin(pin);
 
     if (pending.type === "add" || pending.type === "edit") {
       setStep("form");

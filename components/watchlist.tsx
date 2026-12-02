@@ -18,6 +18,7 @@ import {
   type WatchStore,
   type WatchVideo,
 } from "@/lib/watchlist";
+import { autoPush, hydrateFromServer, rememberPin } from "@/lib/sync-client";
 
 type GroupView = {
   id: string;
@@ -67,7 +68,19 @@ export default function Watchlist() {
   const [dragOver, setDragOver] = useState<string | null>(null);
 
   useEffect(() => {
-    setStore(loadWatchStore());
+    const local = loadWatchStore();
+    setStore(local);
+    const empty =
+      local.added.length === 0 &&
+      local.removed.length === 0 &&
+      local.groups.length === 0 &&
+      Object.keys(local.moved).length === 0;
+    if (!empty) return;
+    hydrateFromServer<WatchStore>("videos").then((remote) => {
+      if (!remote) return;
+      setStore(remote);
+      saveWatchStore(remote);
+    });
   }, []);
 
   useEffect(() => {
@@ -83,6 +96,7 @@ export default function Watchlist() {
   const update = useCallback((next: WatchStore) => {
     setStore(next);
     saveWatchStore(next);
+    void autoPush("videos", next);
   }, []);
 
   const closeDialog = useCallback(() => {
@@ -248,6 +262,7 @@ export default function Watchlist() {
     setPin("");
     setPinError("");
     setAttempts(0);
+    rememberPin(pin);
 
     if (pending.kind === "add-video" || pending.kind === "add-group") {
       setStep("form");
