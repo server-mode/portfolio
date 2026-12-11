@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { COLLECTIONS, readState, stats, writeState, type CollectionName } from "@/lib/server/db";
+import { COLLECTIONS, backendName, readState, writeState, type CollectionName } from "@/lib/server/store";
 import { verifyPin } from "@/lib/pin";
+import { remoteConfigured } from "@/lib/server/kv";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,8 @@ export const dynamic = "force-dynamic";
 const failures = new Map<string, { count: number; until: number }>();
 const MAX_FAILURES = 8;
 const LOCK_MS = 10 * 60_000;
-const MAX_BYTES = 6_000_000;
+// Upstash free tier caps one REST request at ~1MB.
+const MAX_BYTES = remoteConfigured() ? 900_000 : 6_000_000;
 
 function clientKey(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -17,8 +19,20 @@ function clientKey(request: Request): string {
 }
 
 export async function GET() {
-  const state = readState();
-  return NextResponse.json({ ok: true, ...state, stats: stats() });
+  try {
+    const state = await readState();
+    return NextResponse.json({ ok: true, ...state });
+  } catch {
+    // No database configured (or unreachable): the UI shows setup instructions.
+    return NextResponse.json({
+      ok: true,
+      backend: backendName(),
+      error: "no-db",
+      collections: { videos: null, resources: null, dream: null },
+      updatedAt: { videos: 0, resources: 0, dream: 0 },
+      stats: { rows: 0, bytes: 0 },
+    });
+  }
 }
 
 export async function POST(request: Request) {
@@ -72,12 +86,16 @@ export async function POST(request: Request) {
   }
 
   const updatedAt: Record<string, number> = {};
-  for (const [name, data] of payloads) {
-    if (JSON.stringify(data).length > MAX_BYTES) {
-      return NextResponse.json({ ok: false, error: "too-large" }, { status: 413 });
+  try {
+    for (const [name, data] of payloads) {
+      if (JSON.stringify(data).length > MAX_BYTES) {
+        return NextResponse.json({ ok: false, error: "too-large" }, { status: 413 });
+      }
+      updatedAt[name] = await writeState(name, data);
     }
-    updatedAt[name] = writeState(name, data);
+  } catch {
+    return NextResponse.json({ ok: false, error: "no-db" }, { status: 503 });
   }
 
-  return NextResponse.json({ ok: true, updatedAt });
+  return NextResponse.json({ ok: true, backend: backendName(), updatedAt });
 }

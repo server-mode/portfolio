@@ -4,6 +4,8 @@ export type ServerSnapshot = {
   collections: Record<CollectionKey, unknown | null>;
   updatedAt: Record<CollectionKey, number>;
   stats?: { rows: number; bytes: number };
+  backend?: "upstash" | "sqlite";
+  error?: "no-db";
 };
 
 export type PushResult = {
@@ -27,22 +29,39 @@ export function clearServerCache(): void {
   cache = null;
 }
 
+/**
+ * Sends each collection in its own request: keeps every call under the
+ * Upstash free-tier body limit and lets a big "dream" payload fail alone.
+ */
 export async function pushCollections(
   pin: string,
   collections: Partial<Record<CollectionKey, unknown>>,
 ): Promise<PushResult> {
-  try {
-    const response = await fetch("/api/state", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ pin, collections }),
-    });
-    const body = (await response.json()) as PushResult;
-    clearServerCache();
-    return body;
-  } catch {
-    return { ok: false, error: "network" };
+  const entries = Object.entries(collections) as Array<[CollectionKey, unknown]>;
+  if (entries.length === 0) return { ok: true };
+
+  const updatedAt: Record<string, number> = {};
+
+  for (const [collection, data] of entries) {
+    try {
+      const response = await fetch("/api/state", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ pin, collection, data }),
+      });
+      const body = (await response.json()) as PushResult;
+      if (!body.ok) {
+        clearServerCache();
+        return body;
+      }
+      Object.assign(updatedAt, body.updatedAt ?? {});
+    } catch {
+      return { ok: false, error: "network" };
+    }
   }
+
+  clearServerCache();
+  return { ok: true, updatedAt };
 }
 
 const PIN_KEY = "hh-sync-pin";

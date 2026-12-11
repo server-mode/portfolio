@@ -200,24 +200,44 @@ Link "Mua/Tải về" của kệ tech trỏ tới trang chủ thật của từn
 
 ## Database & đồng bộ
 
-Dữ liệu bạn thêm (video, tài nguyên, món muốn mua) **không chỉ nằm trong trình duyệt nữa**:
-server giữ một database **SQLite thật** ở `data/portfolio.db` (thư mục này bị gitignore).
+Phần bạn thêm (video, tài nguyên, món muốn mua) được lưu ở **database ngoài**, không phải
+localStorage. Có hai backend, tự chọn theo biến môi trường:
 
-- **Bảng**: `state(collection TEXT PRIMARY KEY, data TEXT, updated_at INTEGER)` — mỗi nhóm
-  (`videos`, `resources`, `dream`) là một JSON chứa `added`, `removed`, `edits`… tức **chỉ
-  phần bạn thêm/sửa**; nội dung gốc vẫn nằm trong `lib/i18n.ts`.
-- **API**: `GET /api/state` trả cả 3 nhóm; `POST /api/state` ghi dữ liệu và **kiểm tra mã PIN
-  ở phía server** (sai 8 lần khoá 10 phút theo IP). Code ở `app/api/state/route.ts`,
-  `lib/server/db.ts` dùng `node:sqlite` có sẵn trong Node 22+ nên không cần cài thêm gì.
-- **Trang `/sync`**: so sánh số mục “máy này” với “máy chủ”, có **Đẩy lên máy chủ** và
-  **Kéo về máy này** (kéo về hỏi lại vì sẽ ghi đè bản trên máy).
-- **Tự đồng bộ**: sau khi nhập PIN một lần trong tab, mọi thao tác thêm/xoá/sửa **tự đẩy** lên
-  database (`autoPush` trong `lib/sync-client.ts`). PIN lưu trong `sessionStorage`, đóng tab là mất.
-- **Máy khác**: mở trang, nếu localStorage trống thì tự kéo bản trên server về và cache lại.
+| Môi trường | Backend | Ghi chú |
+|---|---|---|
+| Chạy local (`npm run start`) | SQLite `data/portfolio.db` | không cần cấu hình gì |
+| Trên Vercel | **Upstash Redis** (REST) | bắt buộc, vì Vercel không giữ file |
 
-Chạy local: `npm run build && npm run start -- --port 3106` → DB tự tạo ở `data/portfolio.db`.
-Sao lưu = copy file đó. Lưu ý: nếu deploy lên host **serverless** (Vercel, Netlify…) thì ổ đĩa
-không bền — khi đó chỉ cần đổi `lib/server/db.ts` sang Postgres/Supabase, phần còn lại giữ nguyên.
+### Cài Upstash cho Vercel (free, không cần thẻ)
+
+1. Vào [console.upstash.com](https://console.upstash.com) → đăng nhập bằng GitHub → **Create
+   Database** → chọn region gần (Singapore) → **Free**.
+2. Mở database vừa tạo, tab **REST API**, copy **`UPSTASH_REDIS_REST_URL`** và
+   **`UPSTASH_REDIS_REST_TOKEN`**.
+3. Trong Vercel: **Project → Settings → Environment Variables**, thêm 2 biến trên cho
+   *Production + Preview + Development*, rồi **Redeploy**.
+   (Nếu bạn dùng Vercel KV/Marketplace thì tên biến `KV_REST_API_URL` / `KV_REST_API_TOKEN`
+   cũng được hỗ trợ.)
+4. Mở `/sync` — hộp “Chưa có database” sẽ biến mất, cột **Máy chủ** hiện `Upstash Redis`.
+   Bấm **“Đẩy lên máy chủ”** một lần là toàn bộ dữ liệu bạn đã thêm trước đây đi lên cloud.
+
+### Cách hoạt động
+
+- Bảng/khoá: mỗi nhóm là một key `state:videos`, `state:resources`, `state:dream`, giá trị là
+  JSON `{ data, updatedAt }` — chỉ chứa **phần bạn thêm/sửa**; nội dung gốc vẫn ở `lib/i18n.ts`.
+- `GET /api/state` đọc cả 3 nhóm; `POST /api/state` ghi và **kiểm tra PIN ở server** (sai 8 lần
+  khoá 10 phút theo IP). Code: `app/api/state/route.ts`, `lib/server/store.ts`,
+  `lib/server/kv.ts` (Upstash), `lib/server/db.ts` (SQLite local).
+- **Tự đồng bộ**: sau khi nhập PIN một lần trong tab, mọi thao tác thêm/xoá/sửa tự đẩy lên
+  database; PIN giữ trong `sessionStorage`, đóng tab là mất.
+- **Máy khác**: mở trang, localStorage trống thì tự kéo bản trên cloud về và cache lại.
+- Giới hạn free tier của Upstash là ~1MB mỗi request, nên mỗi nhóm được đẩy bằng một request
+  riêng và ảnh tải lên được nén còn ≤ ~150KB (tối đa 850KB/ảnh).
+
+### Đổi sang database khác
+
+Muốn dùng Neon/Supabase/Turso thay vì Upstash thì chỉ cần sửa `lib/server/store.ts`
+(2 hàm `readState`/`writeState`); API route và toàn bộ UI không phải đổi.
 ## Tạo lại ảnh GIF / font
 
 ```bash

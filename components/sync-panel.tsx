@@ -64,6 +64,14 @@ export default function SyncPanel() {
     };
   }, []);
 
+  const noDb = snapshot?.error === "no-db";
+  const backendLabel =
+    snapshot?.backend === "upstash"
+      ? copy.backendUpstash
+      : snapshot?.backend === "sqlite"
+        ? copy.backendSqlite
+        : "—";
+
   const rows = useMemo(
     () =>
       (["videos", "resources", "dream"] as CollectionKey[]).map((key) => ({
@@ -119,6 +127,8 @@ export default function SyncPanel() {
       setStatus(copy.badPin);
     } else if (result.error === "locked") {
       setStatus(copy.locked.replace("{s}", String(result.retryIn ?? 600)));
+    } else if (result.error === "no-db") {
+      setStatus(copy.noDbPush);
     } else {
       setStatus(copy.error);
     }
@@ -172,6 +182,15 @@ export default function SyncPanel() {
 
       <section className="section">
         <div className="container">
+          {noDb ? (
+            <div className="sync-alert" role="alert">
+              <h2 className="sync-alert__title">{copy.noDbTitle}</h2>
+              <p className="sync-alert__text">{copy.noDbBody}</p>
+              <pre className="sync-alert__code">{copy.noDbVars}</pre>
+              <p className="sync-alert__text">{copy.noDbAfter}</p>
+            </div>
+          ) : null}
+
           <div className="sync-grid">
             <div className="sync-card">
               <div className="sync-card__head">
@@ -198,7 +217,7 @@ export default function SyncPanel() {
                 <h2 className="sync-card__title">{copy.serverTitle}</h2>
                 {snapshot?.stats ? (
                   <span className="sync-card__meta">
-                    {snapshot.stats.rows} · {(snapshot.stats.bytes / 1024).toFixed(0)} KB
+                    {backendLabel} · {snapshot.stats.rows} · {(snapshot.stats.bytes / 1024).toFixed(0)} KB
                   </span>
                 ) : null}
               </div>

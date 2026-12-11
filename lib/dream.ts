@@ -103,10 +103,11 @@ export async function compressImage(file: File): Promise<string> {
     return canvas.toDataURL("image/jpeg", quality);
   };
 
-  let dataUrl = render(1200, 0.82);
-  if (dataUrl.length > 1_100_000) dataUrl = render(900, 0.72);
+  let dataUrl = render(1000, 0.78);
+  if (dataUrl.length > 600_000) dataUrl = render(800, 0.68);
   bitmap.close?.();
 
-  if (dataUrl.length > 1_500_000) throw new Error("too-large");
+  // Upstash free tier caps a REST request at ~1MB, so keep one photo well under it.
+  if (dataUrl.length > 850_000) throw new Error("too-large");
   return dataUrl;
 }
